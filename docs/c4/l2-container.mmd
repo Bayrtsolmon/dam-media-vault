@@ -1,0 +1,13 @@
+%% C4 Level 2 - Containers
+graph TD
+    Client["Web Portal / API Client<br/>[Container: SPA / CLI]"] -->|"HTTPS / JSON"| Gateway["API Gateway / Ingress<br/>[Container: TLS, auth, port 443]"]
+
+    subgraph "DAM & Media Vault boundary"
+        Gateway -->|"REST /api/v1/assets"| Vault["Media Vault Service<br/>[Container: Spring Boot 3.3, Java 21, port 8080]<br/>Hexagonal core + Resilience4j"]
+        Vault -->|"JDBC (private schema)"| DB[("vault_metadata_db<br/>[Container: PostgreSQL 16]")]
+        Vault -->|"Async side-channel (@Async events)"| Audit["Audit Trail Listener<br/>[Component in same JVM, own thread pool]"]
+    end
+
+    Vault -->|"HTTPS + circuit breaker"| Scanner["Malware Scanner<br/>[External]"]
+    Vault -->|"Events"| CDN["CDN invalidation<br/>[External]"]
+    Client -->|"Pre-signed PUT"| S3[("Object Storage S3<br/>[External]")]

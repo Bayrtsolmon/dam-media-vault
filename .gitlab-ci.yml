@@ -1,0 +1,60 @@
+# .gitlab-ci.yml - DAM & Media Vault capstone: build -> tests -> architecture fitness -> container
+image: maven:3.9.9-eclipse-temurin-21
+
+variables:
+  MAVEN_OPTS: "-Dmaven.repo.local=.m2/repository"
+
+cache:
+  key: maven-dam-deps
+  paths:
+    - .m2/repository
+
+stages:
+  - build
+  - test
+  - verify-architecture
+  - package
+
+.default_rules: &default_rules
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH =~ /^spike\/.*/'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+compile_and_build:
+  stage: build
+  script:
+    - mvn -B compile
+  <<: *default_rules
+
+unit_and_contract_tests:
+  stage: test
+  script:
+    - mvn -B test -Dtest='!ArchitectureFitnessTest'
+  artifacts:
+    when: always
+    reports:
+      junit:
+        - target/surefire-reports/*.xml
+  <<: *default_rules
+
+architecture_fitness:
+  stage: verify-architecture
+  script:
+    - mvn -B verify
+  artifacts:
+    when: always
+    reports:
+      junit:
+        - target/surefire-reports/*.xml
+  <<: *default_rules
+
+docker_image:
+  stage: package
+  image: docker:27
+  services:
+    - docker:27-dind
+  script:
+    - docker build -t dam-media-vault:$CI_COMMIT_SHORT_SHA .
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'

@@ -1,0 +1,52 @@
+spring:
+  application:
+    name: dam-media-vault
+  main:
+    banner-mode: console
+
+server:
+  port: 8080
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /v3/api-docs
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,circuitbreakers,ratelimiters
+  endpoint:
+    health:
+      show-details: always
+  health:
+    circuitbreakers:
+      enabled: true
+
+dam:
+  scanner:
+    simulate-outage: false
+
+# Resilience4j (ADR-0003)
+resilience4j:
+  circuitbreaker:
+    instances:
+      malwareScanner:
+        register-health-indicator: true
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        minimum-number-of-calls: 4
+        failure-rate-threshold: 50
+        slow-call-duration-threshold: 2s
+        slow-call-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 2
+        automatic-transition-from-open-to-half-open-enabled: true
+  ratelimiter:
+    instances:
+      uploadApi:
+        limit-for-period: 20
+        limit-refresh-period: 1s
+        timeout-duration: 0

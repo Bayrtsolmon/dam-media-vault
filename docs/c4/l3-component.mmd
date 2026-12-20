@@ -1,0 +1,25 @@
+%% C4 Level 3 - Components of the Media Vault Service (Hexagonal)
+graph TD
+    Client["HTTP client"] -->|"HTTPS / JSON"| Controller["AssetController<br/>[REST adapter, @RateLimiter uploadApi]"]
+    Controller --> Errors["GlobalExceptionHandler<br/>[RFC 9457 ProblemDetail]"]
+    Controller -->|"commands"| Service["AssetApplicationService<br/>[use cases, plain Java]"]
+
+    subgraph "Domain core (pure Java 21)"
+        Service --> Aggregate["MediaAsset<br/>[Aggregate root, Builder]"]
+        Aggregate --> State["AssetStatus<br/>[State pattern]"]
+        Aggregate --> VOs["Value objects<br/>ContentType, FileSize, Checksum, StorageKey, ScanVerdict"]
+        Service --> RepoPort["AssetRepositoryPort"]
+        Service --> ScanPort["MalwareScannerPort"]
+        Service --> EventPort["DomainEventPublisherPort"]
+    end
+
+    subgraph "Infrastructure adapters"
+        RepoPort -.->|implements| Repo["InMemoryAssetRepository<br/>(PostgreSQL adapter: same port)"]
+        ScanPort -.->|implements| ScanAdapter["ResilientMalwareScannerAdapter<br/>[Adapter + ACL, @CircuitBreaker]"]
+        ScanAdapter --> Client3["ScanApiClient<br/>[vendor API]"]
+        EventPort -.->|implements| Publisher["SpringDomainEventPublisher"]
+        Publisher --> Listener["AuditTrailListener<br/>[@Async]"]
+    end
+
+    style Aggregate fill:#EFF6FF,stroke:#2563EB,stroke-width:2px;
+    style ScanAdapter fill:#FFF7ED,stroke:#EA580C,stroke-width:2px;

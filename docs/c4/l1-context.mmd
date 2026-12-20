@@ -1,0 +1,21 @@
+%% C4 Level 1 - System Context: DAM & Media Vault
+graph TD
+    Creator["Content Creator<br/>[Person]<br/>Uploads and versions brand files"]
+    Reviewer["Brand Reviewer<br/>[Person]<br/>Approves or rejects assets"]
+    Consumer["Web / Mobile Apps<br/>[External System]<br/>Use published assets"]
+
+    DAM["DAM & Media Vault<br/>[Software System]<br/>Stores, scans, reviews and publishes media assets"]
+
+    IAM["Identity Provider<br/>[External System]<br/>Users, teams, roles"]
+    Scanner["Malware Scanning Service<br/>[External System, vendor]"]
+    Storage["Object Storage (S3)<br/>[External System]<br/>Binary bytes"]
+    CDN["CDN<br/>[External System]<br/>Delivers published files"]
+
+    Creator -->|"Creates assets, uploads versions (HTTPS/JSON)"| DAM
+    Reviewer -->|"Submits / approves / rejects (HTTPS/JSON)"| DAM
+    DAM -->|"Validates user ids"| IAM
+    DAM -->|"Scans each new object (HTTPS)"| Scanner
+    Creator -->|"Uploads bytes with pre-signed URL"| Storage
+    DAM -->|"AssetPublished / AssetArchived events"| CDN
+    CDN -->|"Reads published objects"| Storage
+    Consumer -->|"Downloads published assets"| CDN
